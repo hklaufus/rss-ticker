@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<schemalist>
+    <schema
+        id="org.gnome.shell.extensions.rssticker"
+        path="/org/gnome/shell/extensions/rss-ticker@hans.klaufus/"
+    >
+        <key name="location" type="s">
+            <default>"top"</default>
+            <summary>Position of the ticker bar</summary>
+        </key>
+        <key name="width" type="i">
+            <default>300</default>
+            <summary>Width of the ticker bar in pixels</summary>
+        </key>
+        <key name="height" type="i">
+            <default>50</default>
+            <summary>Height of the ticker bar in pixels</summary>
+        </key>
+        <key name="transparency" type="d">
+            <default>0.8</default>
+            <summary
+            >Background transparency of the ticker bar (0 fully transparent, 1 opaque)</summary>
+        </key>
+        <key name="always-on-top" type="b">
+            <default>false</default>
+            <summary
+            >Always display the ticker bar on top of other windows</summary>
+        </key>
+        <key name="rss-urls" type="s">
+            <default>"https://tweakers.net/tag/Rss/"</default>
+            <summary>Line-separated list of RSS feeds</summary>
+        </key>
+        <key name="font-family" type="s">
+            <default>"Sans"</default>
+            <summary>Font family for the ticker label</summary>
+        </key>
+        <key name="font-size" type="i">
+            <default>14</default>
+            <summary>Font size in pixels for the ticker label</summary>
+        </key>
+        <key name="font-color" type="s">
+            <default>"#ffffff"</default>
+            <summary>Font color for the ticker label (hex string)</summary>
+        </key>
+        <key name="font-style" type="s">
+            <default>"normal"</default>
+            <summary>Font style for the ticker label: normal, bold, italic, bold italic</summary>
+        </key>
+    </schema>
+</schemalist>

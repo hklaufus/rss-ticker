@@ -1,0 +1,10 @@
+.rss-ticker-bar {
+    background-color: rgba(0, 0, 0, 0.8);
+    color: white;
+    padding: 5px;
+    font-size: 14px;
+}
+
+.rss-label {
+    color: white;
+}

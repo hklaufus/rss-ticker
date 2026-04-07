@@ -2,6 +2,8 @@ import Adw from "gi://Adw";
 import Gdk from "gi://Gdk";
 import Gio from "gi://Gio";
 import Gtk from "gi://Gtk";
+import Pango from "gi://Pango";
+import PangoCairo from "gi://PangoCairo";
 
 import {
   ExtensionPreferences,
@@ -80,8 +82,11 @@ export default class RssTickerPreferences extends ExtensionPreferences {
     });
     appearanceGroup.add(transparencyRow);
 
-    // Always on top
-    const alwaysOnTopRow = new Adw.SwitchRow({ title: _("Always on Top") });
+    // Always visible
+    const alwaysOnTopRow = new Adw.SwitchRow({
+      title: _("Always Visible"),
+      subtitle: _("Reserve screen space so maximised windows do not overlap the ticker"),
+    });
     alwaysOnTopRow.set_active(settings.get_boolean("always-on-top"));
     alwaysOnTopRow.connect("notify::active", () => {
       settings.set_boolean("always-on-top", alwaysOnTopRow.get_active());
@@ -93,10 +98,21 @@ export default class RssTickerPreferences extends ExtensionPreferences {
     page.add(fontGroup);
 
     // Font family
-    const fontFamilyRow = new Adw.EntryRow({ title: _("Font Family") });
-    fontFamilyRow.set_text(settings.get_string("font-family"));
-    fontFamilyRow.connect("notify::text", () => {
-      settings.set_string("font-family", fontFamilyRow.get_text());
+    const fontFamilies = PangoCairo.FontMap.get_default()
+      .list_families()
+      .map(f => f.get_name())
+      .sort((a, b) => a.localeCompare(b));
+
+    const currentFamily = settings.get_string("font-family");
+    const familyIndex = fontFamilies.indexOf(currentFamily);
+
+    const fontFamilyRow = new Adw.ComboRow({
+      title: _("Font Family"),
+      model: new Gtk.StringList({ strings: fontFamilies }),
+    });
+    fontFamilyRow.set_selected(familyIndex >= 0 ? familyIndex : 0);
+    fontFamilyRow.connect("notify::selected", () => {
+      settings.set_string("font-family", fontFamilies[fontFamilyRow.get_selected()]);
     });
     fontGroup.add(fontFamilyRow);
 

@@ -24,7 +24,7 @@
         <key name="always-on-top" type="b">
             <default>false</default>
             <summary
-            >Always display the ticker bar on top of other windows</summary>
+            >Reserve screen space so maximised windows do not overlap the ticker bar</summary>
         </key>
         <key name="rss-urls" type="s">
             <default>"https://tweakers.net/tag/Rss/"</default>

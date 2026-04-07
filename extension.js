@@ -20,6 +20,7 @@ import Clutter from "gi://Clutter";
 import GLib from "gi://GLib";
 import Gio from "gi://Gio";
 import GObject from "gi://GObject";
+import Pango from "gi://Pango";
 import Soup from "gi://Soup";
 import St from "gi://St";
 
@@ -47,6 +48,7 @@ const RssTicker = GObject.registerClass(
       this._settingsChangedIds = [];
       this._hoveredItemIndex = -1;
       this._bannerText = '';
+      this._tickerInChrome = false;
 
       this.initUI();
       this._connectSettings();
@@ -87,6 +89,14 @@ const RssTicker = GObject.registerClass(
       connect('location', () => {
         if (this.ticker)
           this.updateTickerBarPosition();
+      });
+
+      connect('always-on-top', () => {
+        if (this.ticker) {
+          this._removeTickerFromScene();
+          this._addTickerToScene();
+          this.updateTickerBarPosition();
+        }
       });
 
       connect('rss-urls', () => {
@@ -166,13 +176,30 @@ const RssTicker = GObject.registerClass(
         style_class: "rss-label",
         y_align: Clutter.ActorAlign.CENTER,
       });
+      this.tickerLabel.clutter_text.ellipsize = Pango.EllipsizeMode.NONE;
 
       this._applyFontSettings();
       clip.set_child(this.tickerLabel);
       this.ticker.add_child(clip);
 
-      Main.layoutManager.addChrome(this.ticker, { affectsStruts: false });
+      this._addTickerToScene();
       this.updateTickerBarPosition();
+    }
+
+    _addTickerToScene() {
+      const alwaysVisible = this.settings.get_boolean('always-on-top');
+      Main.layoutManager.addChrome(this.ticker, {
+        affectsStruts: alwaysVisible,
+        trackFullscreen: !alwaysVisible,
+      });
+      this._tickerInChrome = true;
+    }
+
+    _removeTickerFromScene() {
+      if (this._tickerInChrome) {
+        Main.layoutManager.removeChrome(this.ticker);
+        this._tickerInChrome = false;
+      }
     }
 
     updateTickerBarPosition() {
@@ -273,22 +300,34 @@ const RssTicker = GObject.registerClass(
     }
 
     parseXML(data) {
-      const titleRegex = /<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i;
-      const linkRegex = /<link>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/link>/i;
+      const titleRegex = /<title[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i;
 
-      // Extract channel title from content before the first <item>
-      const channelData = data.split(/<item[\s>]/i)[0];
+      // Support both RSS (<item>) and Atom (<entry>) feeds
+      const isAtom = /<entry[\s>]/i.test(data);
+      const itemTag = isAtom ? 'entry' : 'item';
+
+      // Extract channel/feed title from content before the first item
+      const channelData = data.split(new RegExp(`<${itemTag}[\\s>]`, 'i'))[0];
       const channelTitleMatch = titleRegex.exec(channelData);
       const channelTitle = channelTitleMatch ? channelTitleMatch[1].trim() : null;
 
+      const getLinkFromItem = (xml) => {
+        // RSS: <link>url</link>
+        const rssLink = /<link>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/link>/i.exec(xml);
+        if (rssLink) return rssLink[1].trim();
+        // Atom: <link href="url" .../>
+        const atomLink = /<link[^>]+href=["']([^"']+)["']/i.exec(xml);
+        if (atomLink) return atomLink[1].trim();
+        return null;
+      };
+
       const items = [];
-      const itemRegex = /<item[\s\S]*?<\/item>/g;
+      const itemRegex = new RegExp(`<${itemTag}[\\s\\S]*?<\\/${itemTag}>`, 'g');
       let match;
       while ((match = itemRegex.exec(data)) !== null && items.length < 5) {
         const titleMatch = titleRegex.exec(match[0]);
-        const linkMatch = linkRegex.exec(match[0]);
         if (titleMatch)
-          items.push({ title: titleMatch[1].trim(), url: linkMatch ? linkMatch[1].trim() : null });
+          items.push({ title: titleMatch[1].trim(), url: getLinkFromItem(match[0]) });
       }
       return { channelTitle, items };
     }
@@ -398,7 +437,7 @@ const RssTicker = GObject.registerClass(
         this.tickerLabel = null;
       }
       if (this.ticker) {
-        Main.layoutManager.removeChrome(this.ticker);
+        this._removeTickerFromScene();
         this.ticker.destroy();
         this.ticker = null;
       }

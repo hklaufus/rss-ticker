@@ -96,6 +96,8 @@ const RssTicker = GObject.registerClass(
           this._removeTickerFromScene();
           this._addTickerToScene();
           this.updateTickerBarPosition();
+          if (this.tickerLabel && this._bannerText)
+            this.startScrolling();
         }
       });
 

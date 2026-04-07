@@ -292,14 +292,25 @@ const RssTicker = GObject.registerClass(
     async fetchRSS(url) {
       const session = new Soup.Session();
       const message = Soup.Message.new("GET", url);
+      message.request_headers.append(
+        "User-Agent",
+        "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0",
+      );
       const bytes = await session.send_and_read_async(message, GLib.PRIORITY_DEFAULT, null);
       if (message.get_status() !== Soup.Status.OK)
         throw new Error(`HTTP ${message.get_status()}: ${url}`);
-      const decoder = new TextDecoder("utf-8");
-      return this.parseXML(decoder.decode(bytes.get_data()));
+
+      // Honour the encoding declared in the XML header; fall back to UTF-8.
+      const rawBytes = bytes.get_data();
+      const sniffed = new TextDecoder("utf-8").decode(rawBytes.slice(0, 256));
+      const encMatch = /encoding=["']([^"']+)["']/i.exec(sniffed);
+      const encoding = encMatch ? encMatch[1].toLowerCase() : "utf-8";
+      const data = new TextDecoder(encoding).decode(rawBytes);
+
+      return this.parseXML(data, url, encoding);
     }
 
-    parseXML(data) {
+    parseXML(data, url = "", encoding = "utf-8") {
       const titleRegex = /<title[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>/i;
 
       // Support both RSS (<item>) and Atom (<entry>) feeds
@@ -329,6 +340,8 @@ const RssTicker = GObject.registerClass(
         if (titleMatch)
           items.push({ title: titleMatch[1].trim(), url: getLinkFromItem(match[0]) });
       }
+
+      console.log(`[RSS Ticker] ${url}: ${items.length} item(s) parsed (${isAtom ? 'Atom' : 'RSS'}, encoding: ${encoding})`);
       return { channelTitle, items };
     }
 
@@ -346,7 +359,7 @@ const RssTicker = GObject.registerClass(
               .then(({ channelTitle, items }) =>
                 items.map((item) => ({ ...item, sourceName: channelTitle ?? url })))
               .catch((err) => {
-                console.error(`[RSS Ticker] ${err}`);
+                console.error(`[RSS Ticker] Failed to fetch ${url}: ${err}`);
                 return [];
               }),
           ),

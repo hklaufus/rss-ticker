@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-RSS Ticker Bar is a GNOME Shell extension (UUID: `rss-ticker@hans.klaufus`) that displays a scrolling ticker bar with RSS feed headlines at the top or bottom of the screen. It targets GNOME Shell 49.
+RSS Ticker Bar is a GNOME Shell extension (UUID: `rss-ticker@hans.klaufus`) that displays a scrolling ticker bar with RSS feed headlines at the top or bottom of the screen. It targets GNOME Shell 49 and 50.
 
 ## Development Commands
 

@@ -228,7 +228,12 @@ const RssTicker = GObject.registerClass(
           groups.push({ items: [feed] });
       }
 
-      // Build text and character ranges simultaneously
+      // Build text and byte ranges simultaneously.
+      // coords_to_position() returns UTF-8 byte offsets (from Pango), so we
+      // track byte positions here to keep itemRanges consistent with it.
+      const enc = new TextEncoder();
+      const byteLen = s => enc.encode(s).byteLength;
+
       this.itemRanges = [];
       const parts = [];
       let pos = 0;
@@ -237,21 +242,22 @@ const RssTicker = GObject.registerClass(
         const { items } = groups[g];
         if (g > 0) {
           parts.push(groupSep);
-          pos += groupSep.length;
+          pos += byteLen(groupSep);
         }
         const prefix = `${items[0].sourceName}: `;
         parts.push(prefix);
-        pos += prefix.length;
+        pos += byteLen(prefix);
 
         for (let i = 0; i < items.length; i++) {
           if (i > 0) {
             parts.push(itemSep);
-            pos += itemSep.length;
+            pos += byteLen(itemSep);
           }
           const { title, url } = items[i];
-          this.itemRanges.push({ url, start: pos, end: pos + title.length });
+          const titleBytes = byteLen(title);
+          this.itemRanges.push({ url, start: pos, end: pos + titleBytes });
           parts.push(title);
-          pos += title.length;
+          pos += titleBytes;
         }
       }
 
@@ -419,17 +425,9 @@ const RssTicker = GObject.registerClass(
       }
     }
 
-    _onTickerClicked(event) {
-      if (!this.itemRanges || this.itemRanges.length === 0)
-        return;
-
-      const [stageX, stageY] = event.get_coords();
-      const [ok, lx, ly] = this.tickerLabel.transform_stage_point(stageX, stageY);
-      if (!ok)
-        return;
-
-      const charIndex = this.tickerLabel.clutter_text.coords_to_position(lx, ly);
-      const item = this.itemRanges.find((r) => charIndex >= r.start && charIndex <= r.end);
+    _onTickerClicked(_event) {
+      if (this._hoveredItemIndex < 0) return;
+      const item = this.itemRanges?.[this._hoveredItemIndex];
       if (item?.url)
         Gio.AppInfo.launch_default_for_uri(item.url, null);
     }

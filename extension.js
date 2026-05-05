@@ -228,36 +228,38 @@ const RssTicker = GObject.registerClass(
           groups.push({ items: [feed] });
       }
 
-      // Build text and byte ranges simultaneously.
-      // coords_to_position() returns UTF-8 byte offsets (from Pango), so we
-      // track byte positions here to keep itemRanges consistent with it.
+      // Build text and ranges simultaneously.
+      // Track both char positions (for _renderBanner's text.slice) and UTF-8
+      // byte positions (for Pango's index_to_pos, used to compute pixel ranges).
       const enc = new TextEncoder();
       const byteLen = s => enc.encode(s).byteLength;
 
       this.itemRanges = [];
       const parts = [];
-      let pos = 0;
+      let charPos = 0;
+      let bytePos = 0;
+
+      const append = s => {
+        parts.push(s);
+        charPos += s.length;
+        bytePos += byteLen(s);
+      };
 
       for (let g = 0; g < groups.length; g++) {
         const { items } = groups[g];
-        if (g > 0) {
-          parts.push(groupSep);
-          pos += byteLen(groupSep);
-        }
-        const prefix = `${items[0].sourceName}: `;
-        parts.push(prefix);
-        pos += byteLen(prefix);
+        if (g > 0)
+          append(groupSep);
+
+        append(`${items[0].sourceName}: `);
 
         for (let i = 0; i < items.length; i++) {
-          if (i > 0) {
-            parts.push(itemSep);
-            pos += byteLen(itemSep);
-          }
+          if (i > 0)
+            append(itemSep);
+
           const { title, url } = items[i];
-          const titleBytes = byteLen(title);
-          this.itemRanges.push({ url, start: pos, end: pos + titleBytes });
-          parts.push(title);
-          pos += titleBytes;
+          const cs = charPos, bs = bytePos;
+          append(title);
+          this.itemRanges.push({ url, start: cs, end: charPos, byteStart: bs, byteEnd: bytePos });
         }
       }
 
@@ -265,9 +267,9 @@ const RssTicker = GObject.registerClass(
       this._hoveredItemIndex = -1;
       this._renderBanner();
 
-      // Defer startScrolling so the label has been laid out and
-      // get_preferred_width() returns the correct value.
+      // Defer layout-dependent work so the label has been laid out.
       GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+        this._computePixelRanges();
         this.startScrolling();
         return GLib.SOURCE_REMOVE;
       });
@@ -409,15 +411,28 @@ const RssTicker = GObject.registerClass(
       ct.set_markup(`${before}<u><span foreground="#7ab3e0">${item}</span></u>${after}`);
     }
 
+    _computePixelRanges() {
+      if (!this.tickerLabel || !this.itemRanges?.length) return;
+      const layout = this.tickerLabel.clutter_text.get_layout();
+      if (!layout) return;
+      for (const range of this.itemRanges) {
+        const s = layout.index_to_pos(range.byteStart);
+        const e = layout.index_to_pos(range.byteEnd);
+        range.pixelStart = s.x / Pango.SCALE;
+        range.pixelEnd = e.x / Pango.SCALE;
+      }
+    }
+
     _onTickerMotion(event) {
       if (!this.tickerLabel || !this.itemRanges?.length) return;
 
       const [stageX, stageY] = event.get_coords();
-      const [ok, lx, ly] = this.tickerLabel.transform_stage_point(stageX, stageY);
+      const [ok, lx] = this.tickerLabel.transform_stage_point(stageX, stageY);
       if (!ok) return;
 
-      const charIndex = this.tickerLabel.clutter_text.coords_to_position(lx, ly);
-      const idx = this.itemRanges.findIndex(r => charIndex >= r.start && charIndex < r.end);
+      const idx = this.itemRanges.findIndex(r =>
+        r.pixelStart !== undefined && lx >= r.pixelStart && lx < r.pixelEnd
+      );
 
       if (idx !== this._hoveredItemIndex) {
         this._hoveredItemIndex = idx;

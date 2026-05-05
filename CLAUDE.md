@@ -10,7 +10,7 @@ RSS Ticker Bar is a GNOME Shell extension (UUID: `rss-ticker@hans.klaufus`) that
 
 Run GNOME Shell in development/test mode (Wayland):
 ```bash
-dbus-run-session gnome-shell --devkit --wayland
+dbus-run-session gnome-shell --wayland
 ```
 
 Recompile the GSettings schema after modifying `schemas/org.gnome.shell.extensions.rssticker.gschema.xml`:
@@ -40,7 +40,9 @@ GNOME Shell calls `enable()` and `disable()` on the exported `RssTickerExtension
 
 ### RSS Feed Flow
 
-`fetchRSS(url)` uses `Soup.Session` for async HTTP requests → `parseXML(response)` extracts the first 5 `<title>` elements from the feed → `updateBanner()` joins titles with ` | ` separators and sets them on the St.Label. `loadRSSFeeds()` iterates all configured URLs and schedules a refresh every 10 minutes (600 seconds) via `GLib.timeout_add_seconds`.
+`fetchRSS(url)` uses `Soup.Session` for async HTTP requests → `parseXML(response)` extracts the first 5 `<title>` and `<link>` elements (RSS and Atom) → `updateBanner()` groups items by source, joins titles with `•` separators and `◆` between sources, and starts a `Clutter.ease()` scroll animation on the `St.Label`. `loadRSSFeeds()` fetches all configured URLs concurrently and schedules a refresh every 10 minutes via `GLib.timeout_add_seconds`.
+
+Hover and click hit-testing use pixel ranges computed by `_computePixelRanges()` via Pango's `index_to_pos()` (takes UTF-8 byte offsets). This avoids relying on `ClutterText.coords_to_position()` whose return type (byte vs character index) varies across mutter versions. `_onTickerMotion` compares the cursor's label-local x (from `transform_stage_point`) against these pixel ranges; `_onTickerClicked` opens the URL of the currently highlighted item.
 
 ### Settings
 

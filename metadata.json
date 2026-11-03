@@ -2,6 +2,6 @@
   "name": "RSS Ticker Bar",
   "description": "Displays a ticker bar with an RSS feed",
   "uuid": "rss-ticker@hans.klaufus",
-  "shell-version": ["49", "50"],
+  "shell-version": ["49", "50", "51"],
   "settings-schema": "org.gnome.shell.extensions.rssticker"
 }
